@@ -8,8 +8,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip project
-        run: unzip -q BulletWatch.zip
+      - name: Unzip and locate project
+        run: |
+          ls -la
+          ls -la ./*.zip || { echo "仓库里没有 zip 文件"; exit 1; }
+          unzip -o -q ./*.zip -d extracted
+          find extracted -maxdepth 3 | head -50
+          SETTINGS=$(find extracted -name settings.gradle.kts | head -1)
+          if [ -z "$SETTINGS" ]; then
+            echo "ZIP 里找不到 settings.gradle.kts，说明 ZIP 内容不完整，请重新下载并上传"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -18,10 +28,10 @@ jobs:
         with:
           gradle-version: 8.7
       - name: Build debug APK
-        working-directory: BulletWatch
+        working-directory: ${{ env.PROJECT_DIR }}
         run: gradle assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: BulletWatch-apk
-          path: BulletWatch/app/build/outputs/apk/debug/*.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
